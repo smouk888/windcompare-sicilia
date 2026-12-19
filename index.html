@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WindCompare Sicilia Occidentale</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: #0b1220;
+      color: #e2e8f0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      background: #0f172a;
+      border-right: 1px solid #334155;
+    }
+    .light-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      transition: all 0.25s ease;
+    }
+    .light-red.active {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      border-color: #fca5a5;
+    }
+    .light-yellow.active {
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+      border-color: #fde68a;
+    }
+    .light-green.active {
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      border-color: #6ee7b7;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-900/40">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.59 4.59A2 2 0 1111 8H2m10.59 11.41A2 2 0 1014 16H2m15.73-8.27A2.5 2.5 0 1119.5 12H2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white leading-tight">WindCompare Sicilia Occidentale</h1>
+          <p class="text-xs text-slate-400">Confronto ECMWF • MOLOCH • ICON-2I</p>
+        </div>
+      </div>
+
+      <!-- Status Badges -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="openMeteoBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          ECMWF/ICON: Caricamento...
+        </span>
+        <span id="molochBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+          MOLOCH: Verifica...
+        </span>
+        <button id="refreshBtn" class="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition cursor-pointer">
+          Aggiorna
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Compact Daylight Kitesurf Traffic Light Dashboard -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-white uppercase tracking-wider flex items-center gap-2">
+            Semaforo Kitesurf (Solo Ore Diurne)
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            <span class="text-emerald-400 font-medium">Verde:</span> &gt;10 kt per ≥3h diurne side/side-on su tutti e 3 i modelli •
+            <span class="text-amber-400 font-medium">Giallo:</span> su 1–2 modelli •
+            <span class="text-rose-400 font-medium">Rosso:</span> altrimenti
+          </p>
+        </div>
+        <div id="daySelector" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <div id="trafficGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Spot Selector Tabs -->
+    <section class="flex flex-wrap items-center justify-between gap-3">
+      <div id="spotTabs" class="flex flex-wrap items-center gap-2">
+        <!-- Populated dynamically -->
+      </div>
+      <div id="spotMeta" class="text-xs text-slate-400"></div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section id="kpiGrid" class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- Windguru-Style Scrollable Comparison Table -->
+    <section id="tableSection" class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden shadow-lg">
+      <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 id="tableTitle" class="text-sm font-semibold text-white">Previsioni Orarie Comparate</h3>
+          <p class="text-xs text-slate-400">Velocità in nodi (kt) e direzione di provenienza • ☀ Ore diurne / ☾ Ore notturne</p>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] text-slate-300">
+          <span class="px-2 py-0.5 rounded bg-slate-700">&lt;8</span>
+          <span class="px-2 py-0.5 rounded bg-sky-700">8–11</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-600">12–16</span>
+          <span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-semibold">17–22</span>
+          <span class="px-2 py-0.5 rounded bg-orange-600">23–28</span>
+          <span class="px-2 py-0.5 rounded bg-rose-600">&gt;28 kt</span>
+        </div>
+      </div>
+
+      <div class="table-scroll overflow-x-auto">
+        <table id="windTable" class="w-full text-center border-collapse text-xs whitespace-nowrap">
+          <!-- Populated dynamically -->
+        </table>
+      </div>
+    </section>
+
+    <!-- Footer Note -->
+    <footer class="text-center text-xs text-slate-500 pb-6">
+      Dati ECMWF &amp; ICON tramite Open-Meteo API • Dati MOLOCH letti da <code>./moloch_data.json</code> (GitHub Actions) con fallback automatico locale.
+    </footer>
+  </main>
+
+  <script>
+    const SPOTS = [
+      {
+        id: 'capo_feto',
+        name: 'Capo Feto',
+        lat: 37.674,
+        lon: 12.517,
+        coastNote: 'Side/Side-On: SE–S–SW–W–NW (125°–335°)',
+        validRanges: [[125, 335]]
+      },
+      {
+        id: 'petrosino',
+        name: 'Petrosino',
+        lat: 37.705,
+        lon: 12.463,
+        coastNote: 'Side/Side-On: SE–S–SW–W–NW (140°–345°)',
+        validRanges: [[140, 345]]
+      },
+      {
+        id: 'puzziteddu',
+        name: 'Puzziteddu',
+        lat: 37.614,
+        lon: 12.599,
+        coastNote: 'Side/Side-On: E–SE–S–SW–W (95°–305°)',
+        validRanges: [[95, 305]]
+      },
+      {
+        id: 'stagnone',
+        name: 'Stagnone',
+        lat: 37.868,
+        lon: 12.473,
+        coastNote: 'Laguna aperta: quasi tutte le direzioni valide (0°–360°)',
+        validRanges: [[0, 360]]
+      }
+    ];
+
+    let state = {
+      selectedSpotId: 'stagnone',
+      selectedDayIndex: 0,
+      allDays: [],
+      realMolochJson: null,
+      forecasts: {}
+    };
+
+    function isDirectionValid(spot, deg) {
+      if (deg == null || isNaN(deg)) return false;
+      const d = ((deg % 360) + 360) % 360;
+      return spot.validRanges.some(([min, max]) => d >= min && d <= max);
+    }
+
+    function degToCompass(deg) {
+      if (deg == null || isNaN(deg)) return '—';
+      const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+      return dirs[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+    }
+
+    function getDaylightRange(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const start = new Date(y, 0, 0);
+      const diff = new Date(y, m - 1, d) - start;
+      const dayOfYear = Math.floor(diff / 86400000);
+      const daylightHours = 12.1 + 2.6 * Math.sin(((dayOfYear - 80) / 365) * 2 * Math.PI);
+      const solarNoon = 12.5;
+      const isDST = m >= 4 && m <= 10;
+      const noonAdjusted = solarNoon + (isDST ? 0.8 : -0.3);
+      return {
+        sunrise: noonAdjusted - daylightHours / 2,
+        sunset: noonAdjusted + daylightHours / 2
+      };
+    }
+
+    function isDaylight(isoTime) {
+      const [datePart, timePart] = isoTime.split('T');
+      const hour = Number(timePart.split(':')[0]);
+      const { sunrise, sunset } = getDaylightRange(datePart);
+      return hour >= Math.floor(sunrise) && hour <= Math.ceil(sunset);
+    }
+
+    function speedBgClass(spd) {
+      if (spd == null || isNaN(spd)) return 'bg-slate-800/60 text-slate-500';
+      if (spd < 8) return 'bg-slate-800/90 text-slate-300';
+      if (spd < 12) return 'bg-sky-800/90 text-sky-100';
+      if (spd < 17) return 'bg-emerald-600/90 text-white font-semibold';
+      if (spd < 23) return 'bg-amber-500 text-slate-950 font-bold';
+      if (spd < 29) return 'bg-orange-600 text-white font-bold';
+      return 'bg-rose-600 text-white font-bold';
+    }
+
+    function formatDayLabel(dateStr, idx) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const wd = dt.toLocaleDateString('it-IT', { weekday: 'short' });
+      const dayNum = String(d).padStart(2, '0') + '/' + String(m).padStart(2, '0');
+      if (idx === 0) return `Oggi ${dayNum}`;
+      if (idx === 1) return `Dom ${dayNum}`;
+      return `${wd.charAt(0).toUpperCase() + wd.slice(1)} ${dayNum}`;
+    }
+
+    async function loadRealMolochData() {
+      const badge = document.getElementById('molochBadge');
+      try {
+        const res = await fetch('./moloch_data.json?t=' + Date.now());
+        if (!res.ok) throw new Error('moloch_data.json non ancora presente');
+        const json = await res.json();
+        if (!json || !json.spots) throw new Error('Formato JSON non valido');
+
+        const updatedLabel = json.updated_at
+          ? new Date(json.updated_at).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+          : 'OK';
+
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-300';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> MOLOCH: REALE (${updatedLabel})`;
+        return json;
+      } catch (err) {
+        console.warn('Uso fallback simulato per MOLOCH:', err.message);
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/80 border border-amber-700/70 text-amber-300';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> MOLOCH: SIMULATO (fallback)`;
+        return null;
+      }
+    }
+
+    function synthesizeMolochFromBase(baseMap, seedOffset = 0) {
+      const out = {};
+      const times = Object.keys(baseMap).sort();
+      times.forEach((t, idx) => {
+        if (idx > 48) return;
+        const base = baseMap[t];
+        const wave = Math.sin((idx + seedOffset) * 0.45) * 1.6;
+        const dirShift = Math.round(Math.cos((idx + seedOffset) * 0.35) * 8);
+        out[t] = {
+          spd: Math.max(1, Math.round((base.spd + wave + 0.6) * 10) / 10),
+          dir: ((base.dir + dirShift) % 360 + 360) % 360
+        };
+      });
+      return out;
+    }
+
+    async function loadAllData() {
+      const omBadge = document.getElementById('openMeteoBadge');
+      omBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300';
+      omBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> ECMWF/ICON: Caricamento...`;
+
+      const molochPromise = loadRealMolochData();
+
+      let openMeteoOk = true;
+      const newForecasts = {};
+      const daySet = new Set();
+
+      await Promise.all(
+        SPOTS.map(async (spot) => {
+          const ecmwfMap = {};
+          const iconMap = {};
+
+          try {
+            const [ecRes, icRes] = await Promise.all([
+              fetch(`https://api.open-meteo.com/v1/ecmwf?latitude=${spot.lat}&longitude=${spot.lon}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=Europe/Rome&forecast_days=7`),
+              fetch(`https://api.open-meteo.com/v1/dwd-icon?latitude=${spot.lat}&longitude=${spot.lon}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=Europe/Rome&forecast_days=7`)
+            ]);
+
+            if (ecRes.ok) {
+              const ec = await ecRes.json();
+              ec.hourly.time.forEach((t, i) => {
+                ecmwfMap[t] = {
+                  spd: ec.hourly.wind_speed_10m[i],
+                  dir: ec.hourly.wind_direction_10m[i]
+                };
+                daySet.add(t.split('T')[0]);
+              });
+            }
+
+            if (icRes.ok) {
+              const ic = await icRes.json();
+              ic.hourly.time.forEach((t, i) => {
+                iconMap[t] = {
+                  spd: ic.hourly.wind_speed_10m[i],
+                  dir: ic.hourly.wind_direction_10m[i]
+                };
+                daySet.add(t.split('T')[0]);
+              });
+            }
+          } catch (e) {
+            openMeteoOk = false;
+            console.warn(`Errore Open-Meteo per ${spot.name}:`, e);
+          }
+
+          newForecasts[spot.id] = { ecmwf: ecmwfMap, icon: iconMap, moloch: {} };
+        })
+      );
+
+      state.realMolochJson = await molochPromise;
+      SPOTS.forEach((spot, sIdx) => {
+        const realSeries = state.realMolochJson?.spots?.[spot.id]?.data;
+        if (Array.isArray(realSeries) && realSeries.length > 0) {
+          const molochMap = {};
+          realSeries.forEach((pt) => {
+            if (!pt.time) return;
+            const normTime = pt.time.slice(0, 16);
+            molochMap[normTime] = { spd: pt.speed_kt, dir: pt.dir_deg };
+            daySet.add(normTime.split('T')[0]);
+          });
+          newForecasts[spot.id].moloch = molochMap;
+        } else {
+          const base = Object.keys(newForecasts[spot.id].icon).length > 0
+            ? newForecasts[spot.id].icon
+            : newForecasts[spot.id].ecmwf;
+          newForecasts[spot.id].moloch = synthesizeMolochFromBase(base, sIdx * 3);
+        }
+      });
+
+      if (openMeteoOk && daySet.size > 0) {
+        omBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-300';
+        omBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> ECMWF/ICON: LIVE`;
+      } else {
+        omBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-950 border border-rose-700 text-rose-300';
+        omBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> ECMWF/ICON: Errore rete`;
+      }
+
+      state.forecasts = newForecasts;
+      state.allDays = Array.from(daySet).sort().slice(0, 7);
+      if (state.selectedDayIndex >= state.allDays.length) state.selectedDayIndex = 0;
+
+      renderAll();
+    }
+
+    function evaluateModelForDay(spot, modelMap, dateStr) {
+      let validHours = 0;
+      let maxSpd = 0;
+      Object.entries(modelMap).forEach(([t, v]) => {
+        if (!t.startsWith(dateStr)) return;
+        if (!isDaylight(t)) return;
+        if (v.spd > maxSpd) maxSpd = v.spd;
+        if (v.spd > 10 && isDirectionValid(spot, v.dir)) {
+          validHours++;
+        }
+      });
+      return { validHours, ok: validHours >= 3, maxSpd };
+    }
+
+    function evaluateSpotTrafficLight(spot, dateStr) {
+      const f = state.forecasts[spot.id] || { ecmwf: {}, moloch: {}, icon: {} };
+      const ec = evaluateModelForDay(spot, f.ecmwf, dateStr);
+      const mo = evaluateModelForDay(spot, f.moloch, dateStr);
+      const ic = evaluateModelForDay(spot, f.icon, dateStr);
+
+      const okCount = [ec.ok, mo.ok, ic.ok].filter(Boolean).length;
+      let status = 'red';
+      let label = 'NO KITE';
+      if (okCount === 3) {
+        status = 'green';
+        label = 'GO';
+      } else if (okCount >= 1) {
+        status = 'yellow';
+        label = 'INCERTO';
+      }
+      return { status, label, ec, mo, ic };
+    }
+
+    function renderDaySelector() {
+      const el = document.getElementById('daySelector');
+      el.innerHTML = state.allDays.map((d, i) => {
+        const active = i === state.selectedDayIndex;
+        return `
+          <button onclick="selectDay(${i})" class="px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+            active
+              ? 'bg-cyan-600 text-white shadow'
+              : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+          }">${formatDayLabel(d, i)}</button>
+        `;
+      }).join('');
+    }
+
+    function renderTrafficDashboard() {
+      const el = document.getElementById('trafficGrid');
+      const dateStr = state.allDays[state.selectedDayIndex];
+      if (!dateStr) {
+        el.innerHTML = `<div class="col-span-full text-xs text-slate-400">Nessun dato disponibile.</div>`;
+        return;
+      }
+
+      el.innerHTML = SPOTS.map((spot) => {
+        const ev = evaluateSpotTrafficLight(spot, dateStr);
+        const isSelected = spot.id === state.selectedSpotId;
+        const badgeColor =
+          ev.status === 'green'
+            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+            : ev.status === 'yellow'
+            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+            : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+
+        return `
+          <button onclick="selectSpot('${spot.id}', true)" class="text-left p-3 rounded-xl border transition cursor-pointer ${
+            isSelected
+              ? 'bg-slate-800 border-cyan-500/70 shadow-lg shadow-cyan-950/50'
+              : 'bg-slate-950/60 border-slate-800 hover:border-slate-600'
+          }">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="font-semibold text-sm text-white truncate">${spot.name}</span>
+              <div class="flex items-center gap-1 bg-slate-900 px-1.5 py-1 rounded-full border border-slate-800">
+                <span class="light-dot light-red ${ev.status === 'red' ? 'active' : ''}"></span>
+                <span class="light-dot light-yellow ${ev.status === 'yellow' ? 'active' : ''}"></span>
+                <span class="light-dot light-green ${ev.status === 'green' ? 'active' : ''}"></span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeColor}">${ev.label}</span>
+              <div class="flex items-center gap-1 text-[10px] font-mono">
+                <span class="px-1 rounded ${ev.ec.ok ? 'bg-emerald-900/70 text-emerald-300' : 'bg-slate-800 text-slate-400'}">EC:${ev.ec.validHours}h</span>
+                <span class="px-1 rounded ${ev.mo.ok ? 'bg-emerald-900/70 text-emerald-300' : 'bg-slate-800 text-slate-400'}">MO:${ev.mo.validHours}h</span>
+                <span class="px-1 rounded ${ev.ic.ok ? 'bg-emerald-900/70 text-emerald-300' : 'bg-slate-800 text-slate-400'}">IC:${ev.ic.validHours}h</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderSpotTabs() {
+      const el = document.getElementById('spotTabs');
+      el.innerHTML = SPOTS.map((spot) => {
+        const active = spot.id === state.selectedSpotId;
+        return `
+          <button onclick="selectSpot('${spot.id}', false)" class="px-3 py-1.5 rounded-lg text-sm font-medium transition cursor-pointer ${
+            active
+              ? 'bg-cyan-600 text-white shadow'
+              : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+          }">${spot.name}</button>
+        `;
+      }).join('');
+
+      const spot = SPOTS.find((s) => s.id === state.selectedSpotId);
+      document.getElementById('spotMeta').textContent = spot ? `${spot.lat.toFixed(3)}°N, ${spot.lon.toFixed(3)}°E • ${spot.coastNote}` : '';
+    }
+
+    function renderKPIs() {
+      const spot = SPOTS.find((s) => s.id === state.selectedSpotId);
+      const dateStr = state.allDays[state.selectedDayIndex];
+      const f = state.forecasts[spot.id] || { ecmwf: {}, moloch: {}, icon: {} };
+
+      const ec = evaluateModelForDay(spot, f.ecmwf, dateStr);
+      const mo = evaluateModelForDay(spot, f.moloch, dateStr);
+      const ic = evaluateModelForDay(spot, f.icon, dateStr);
+      const peak = Math.max(ec.maxSpd, mo.maxSpd, ic.maxSpd);
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">Picco Diurno (${formatDayLabel(dateStr, state.selectedDayIndex)})</div>
+          <div class="text-xl font-bold text-white mt-1">${peak.toFixed(1)} <span class="text-xs font-normal text-slate-400">kt</span></div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">ECMWF (&gt;10 kt diurne)</div>
+          <div class="text-xl font-bold ${ec.ok ? 'text-emerald-400' : 'text-slate-200'} mt-1">${ec.validHours}h <span class="text-xs font-normal text-slate-400">max ${ec.maxSpd.toFixed(1)} kt</span></div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">MOLOCH (&gt;10 kt diurne)</div>
+          <div class="text-xl font-bold ${mo.ok ? 'text-emerald-400' : 'text-slate-200'} mt-1">${mo.validHours}h <span class="text-xs font-normal text-slate-400">max ${mo.maxSpd.toFixed(1)} kt</span></div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 uppercase">ICON-2I (&gt;10 kt diurne)</div>
+          <div class="text-xl font-bold ${ic.ok ? 'text-emerald-400' : 'text-slate-200'} mt-1">${ic.validHours}h <span class="text-xs font-normal text-slate-400">max ${ic.maxSpd.toFixed(1)} kt</span></div>
+        </div>
+      `;
+    }
+
+    function renderTable() {
+      const spot = SPOTS.find((s) => s.id === state.selectedSpotId);
+      const f = state.forecasts[spot.id] || { ecmwf: {}, moloch: {}, icon: {} };
+      document.getElementById('tableTitle').textContent = `Previsioni Orarie Comparate — ${spot.name}`;
+
+      const timeSet = new Set([
+        ...Object.keys(f.ecmwf),
+        ...Object.keys(f.moloch),
+        ...Object.keys(f.icon)
+      ]);
+      const times = Array.from(timeSet).sort();
+
+      if (times.length === 0) {
+        document.getElementById('windTable').innerHTML = `<tr><td class="p-6 text-slate-400">Caricamento dati...</td></tr>`;
+        return;
+      }
+
+      let dayHeader = `<th class="sticky-col px-3 py-1.5 text-left text-[11px] text-slate-400">Giorno</th>`;
+      let hourHeader = `<th class="sticky-col px-3 py-1.5 text-left text-[11px] text-slate-400">Modello</th>`;
+
+      times.forEach((t) => {
+        const [dStr, hStr] = t.split('T');
+        const h = hStr.slice(0, 2);
+        const dayLight = isDaylight(t);
+        const [, m, d] = dStr.split('-');
+        dayHeader += `<th class="px-1 py-1 text-[10px] border-l border-slate-800 ${dayLight ? 'bg-slate-800/70 text-amber-200' : 'bg-slate-950/90 text-slate-500'}">${d}/${m}</th>`;
+        hourHeader += `<th class="px-1.5 py-1 text-[10px] font-mono border-l border-slate-800 ${dayLight ? 'bg-slate-800/50 text-white' : 'bg-slate-950/90 text-slate-500'}">${h}h ${dayLight ? '☀' : '☾'}</th>`;
+      });
+
+      const buildRow = (label, map, accent) => {
+        let row = `<td class="sticky-col px-3 py-2 text-left font-semibold ${accent}">${label}</td>`;
+        times.forEach((t) => {
+          const item = map[t];
+          if (!item || item.spd == null) {
+            row += `<td class="px-1 py-2 border-l border-slate-800/60 bg-slate-900/40 text-slate-600">—</td>`;
+          } else {
+            const validDir = isDirectionValid(spot, item.dir);
+            const arrowRot = (item.dir + 180) % 360;
+            row += `
+              <td class="px-1 py-1.5 border-l border-slate-800/60 ${speedBgClass(item.spd)}" title="${t} • ${item.spd} kt • ${item.dir}° (${degToCompass(item.dir)})">
+                <div class="leading-tight font-mono text-[11px]">${Math.round(item.spd)}</div>
+                <div class="flex items-center justify-center gap-0.5 text-[9px] opacity-90">
+                  <span style="display:inline-block; transform: rotate(${arrowRot}deg);">↑</span>
+                  <span class="${validDir ? '' : 'line-through opacity-70'}">${degToCompass(item.dir)}</span>
+                </div>
+              </td>
+            `;
+          }
+        });
+        return `<tr>${row}</tr>`;
+      };
+
+      document.getElementById('windTable').innerHTML = `
+        <thead>
+          <tr class="border-b border-slate-800">${dayHeader}</tr>
+          <tr class="border-b border-slate-700">${hourHeader}</tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+          ${buildRow('ECMWF', f.ecmwf, 'text-sky-400')}
+          ${buildRow('MOLOCH', f.moloch, 'text-emerald-400')}
+          ${buildRow('ICON-2I', f.icon, 'text-amber-400')}
+        </tbody>
+      `;
+    }
+
+    function renderAll() {
+      renderDaySelector();
+      renderTrafficDashboard();
+      renderSpotTabs();
+      renderKPIs();
+      renderTable();
+    }
+
+    function selectDay(idx) {
+      state.selectedDayIndex = idx;
+      renderAll();
+    }
+
+    function selectSpot(spotId, scrollToTable) {
+      state.selectedSpotId = spotId;
+      renderAll();
+      if (scrollToTable) {
+        document.getElementById('tableSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', loadAllData);
+
+    loadAllData();
+  </script>
+</body>
+</html>
