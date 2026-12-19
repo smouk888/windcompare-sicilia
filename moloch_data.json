@@ -1,0 +1,54 @@
+{
+  "updated_at": "2026-12-19T11:32:42.781024+00:00",
+  "source": "CNR-ISAC MOLOCH (MeteoHub GRIB2)",
+  "spots": {
+    "capo_feto": {
+      "name": "Capo Feto",
+      "lat": 37.674,
+      "lon": 12.517,
+      "data": [
+        {
+          "time": "2026-12-19T03:00",
+          "speed_kt": 10.9,
+          "dir_deg": 175
+        }
+      ]
+    },
+    "petrosino": {
+      "name": "Petrosino",
+      "lat": 37.705,
+      "lon": 12.463,
+      "data": [
+        {
+          "time": "2026-12-19T03:00",
+          "speed_kt": 15.1,
+          "dir_deg": 175
+        }
+      ]
+    },
+    "puzziteddu": {
+      "name": "Puzziteddu",
+      "lat": 37.614,
+      "lon": 12.599,
+      "data": [
+        {
+          "time": "2026-12-19T03:00",
+          "speed_kt": 13.1,
+          "dir_deg": 173
+        }
+      ]
+    },
+    "stagnone": {
+      "name": "Stagnone",
+      "lat": 37.868,
+      "lon": 12.473,
+      "data": [
+        {
+          "time": "2026-12-19T03:00",
+          "speed_kt": 15.5,
+          "dir_deg": 170
+        }
+      ]
+    }
+  }
+}
