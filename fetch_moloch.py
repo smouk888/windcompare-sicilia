@@ -4,6 +4,7 @@ import os
 from datetime import datetime, timezone
 import requests
 import xarray as xr
+import numpy as np
 
 SPOTS = {
     "capo_feto": {"name": "Capo Feto", "lat": 37.674, "lon": 12.517},
@@ -61,6 +62,19 @@ def extract_spots_from_grib(grib_path: str):
     u_var = "u10" if "u10" in ds else "u"
     v_var = "v10" if "v10" in ds else "v"
 
+    lat_vals = np.asarray(ds["latitude"].values, dtype=float)
+    lon_vals = np.asarray(ds["longitude"].values, dtype=float)
+
+    # Normalizza longitudini 0..360 in -180..180 se necessario
+    lon_norm = np.where(lon_vals > 180.0, lon_vals - 360.0, lon_vals)
+
+    if lat_vals.ndim == 1 and lon_vals.ndim == 1:
+        lon_grid, lat_grid = np.meshgrid(lon_norm, lat_vals)
+    else:
+        lat_grid, lon_grid = lat_vals, lon_norm
+
+    dim_y, dim_x = ds[u_var].dims[-2], ds[u_var].dims[-1]
+
     result = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "source": "CNR-ISAC MOLOCH (MeteoHub GRIB2)",
@@ -68,20 +82,29 @@ def extract_spots_from_grib(grib_path: str):
     }
 
     for spot_id, info in SPOTS.items():
-        point = ds.sel(latitude=info["lat"], longitude=info["lon"], method="nearest")
-        times = point["valid_time"].values if "valid_time" in point else point["step"].values
+        dist2 = (lat_grid - info["lat"]) ** 2 + (lon_grid - info["lon"]) ** 2
+        iy, ix = np.unravel_index(np.argmin(dist2), dist2.shape)
+
+        point = ds.isel({dim_y: int(iy), dim_x: int(ix)})
+
+        if "valid_time" in point:
+            times = np.atleast_1d(point["valid_time"].values)
+        elif "step" in point:
+            times = np.atleast_1d(point["step"].values)
+        else:
+            times = np.array([datetime.now(timezone.utc).isoformat()])
+
+        u_vals = np.atleast_1d(point[u_var].values)
+        v_vals = np.atleast_1d(point[v_var].values)
 
         series = []
-        u_vals = point[u_var].values
-        v_vals = point[v_var].values
-
-        for i in range(len(u_vals)):
+        for i in range(min(len(u_vals), len(v_vals))):
             u_val = float(u_vals[i])
             v_val = float(v_vals[i])
             if math.isnan(u_val) or math.isnan(v_val):
                 continue
             spd_kt, deg = uv_to_speed_dir_knots(u_val, v_val)
-            ts = str(times[i])[:16]
+            ts = str(times[min(i, len(times) - 1)])[:16]
             series.append({"time": ts, "speed_kt": spd_kt, "dir_deg": deg})
 
         result["spots"][spot_id] = {
@@ -92,6 +115,8 @@ def extract_spots_from_grib(grib_path: str):
         }
 
     return result
+
+
 
 
 def main():
